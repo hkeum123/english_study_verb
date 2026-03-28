@@ -1,0 +1,1153 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="theme-color" content="#0f172a" />
+  <title>영어 암기</title>
+  <style>
+    /* ── CSS Variables ── */
+    :root {
+      --primary:  #4f46e5;
+      --primary-hover: #4338ca;
+      --success:  #22c55e;
+      --error:    #ef4444;
+      --bg:       #0f172a;
+      --surface:  #1e293b;
+      --surface2: #273548;
+      --border:   #334155;
+      --text:     #f1f5f9;
+      --muted:    #94a3b8;
+      --radius:   12px;
+      --tab-h:    64px;
+    }
+
+    /* ── Reset & Base ── */
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body {
+      height: 100%;
+      background: var(--bg);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+      font-size: 16px;
+      line-height: 1.5;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    /* ── Layout ── */
+    #app {
+      display: flex;
+      flex-direction: column;
+      height: 100dvh;
+      max-width: 480px;
+      margin: 0 auto;
+    }
+
+    .page-header {
+      padding: 20px 20px 12px;
+      border-bottom: 1px solid var(--border);
+      flex-shrink: 0;
+    }
+    .page-header h1 {
+      font-size: 1.25rem;
+      font-weight: 700;
+      letter-spacing: -0.01em;
+    }
+    .page-header p {
+      font-size: 0.8rem;
+      color: var(--muted);
+      margin-top: 2px;
+    }
+
+    .tab-content {
+      flex: 1;
+      overflow-y: auto;
+      -webkit-overflow-scrolling: touch;
+      padding: 20px 16px calc(var(--tab-h) + 16px);
+    }
+
+    /* ── Tab Bar ── */
+    .tab-bar {
+      position: fixed;
+      bottom: 0;
+      left: 50%;
+      transform: translateX(-50%);
+      width: 100%;
+      max-width: 480px;
+      height: var(--tab-h);
+      background: var(--surface);
+      border-top: 1px solid var(--border);
+      display: flex;
+      z-index: 100;
+      padding-bottom: env(safe-area-inset-bottom);
+    }
+    .tab-btn {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 4px;
+      background: none;
+      border: none;
+      color: var(--muted);
+      font-size: 0.7rem;
+      font-weight: 500;
+      cursor: pointer;
+      transition: color 0.15s;
+      padding: 0;
+      min-height: 44px;
+      -webkit-tap-highlight-color: transparent;
+    }
+    .tab-btn .tab-icon { font-size: 1.3rem; line-height: 1; }
+    .tab-btn.active { color: var(--primary); }
+
+    /* ── Section / Card ── */
+    .section {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 16px;
+      margin-bottom: 16px;
+    }
+    .section-label {
+      font-size: 0.75rem;
+      font-weight: 600;
+      color: var(--muted);
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      margin-bottom: 10px;
+    }
+
+    /* ── Editable Text Area ── */
+    .editable-area {
+      min-height: 72px;
+      background: var(--surface2);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 12px;
+      font-size: 1rem;
+      color: var(--text);
+      outline: none;
+      word-break: break-word;
+      transition: border-color 0.15s;
+      margin-top: 8px;
+    }
+    .editable-area:empty::before {
+      content: attr(data-placeholder);
+      color: var(--muted);
+      pointer-events: none;
+    }
+    .editable-area:focus { border-color: var(--primary); }
+
+    /* ── Buttons ── */
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      padding: 12px 20px;
+      border: none;
+      border-radius: 8px;
+      font-size: 0.95rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background 0.15s, opacity 0.15s, transform 0.1s;
+      min-height: 44px;
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+    }
+    .btn:active { transform: scale(0.97); }
+    .btn:disabled { opacity: 0.4; cursor: not-allowed; transform: none; }
+
+    .btn-primary  { background: var(--primary);  color: #fff; }
+    .btn-primary:hover:not(:disabled) { background: var(--primary-hover); }
+
+    .btn-record   { background: var(--surface2); color: var(--text); border: 1px solid var(--border); }
+    .btn-record.recording { background: var(--error); color: #fff; border-color: var(--error); animation: pulse 1.2s infinite; }
+
+    .btn-danger   { background: transparent; color: var(--error); border: 1px solid var(--error); padding: 6px 12px; font-size: 0.8rem; }
+    .btn-danger:hover:not(:disabled) { background: var(--error); color: #fff; }
+
+    .btn-full { width: 100%; }
+    .btn-lg   { padding: 16px 24px; font-size: 1.05rem; min-height: 52px; border-radius: 10px; }
+
+    @keyframes pulse {
+      0%, 100% { box-shadow: 0 0 0 0 rgba(239,68,68,0.4); }
+      50%       { box-shadow: 0 0 0 8px rgba(239,68,68,0); }
+    }
+
+    /* ── Record Row ── */
+    .record-row {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      margin-top: 10px;
+    }
+    .record-row .btn-record { flex-shrink: 0; }
+
+    /* ── Save Bar ── */
+    .save-bar { margin-top: 4px; }
+
+    /* ── List ── */
+    .sentence-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 14px 16px;
+      margin-bottom: 12px;
+      display: flex;
+      align-items: flex-start;
+      gap: 12px;
+    }
+    .sentence-card .card-body { flex: 1; min-width: 0; }
+    .sentence-card .card-en {
+      font-size: 0.95rem;
+      font-weight: 700;
+      color: var(--text);
+      outline: none;
+      word-break: break-word;
+      border-bottom: 1px solid transparent;
+      transition: border-color 0.15s;
+      padding-bottom: 2px;
+      margin-top: 4px;
+    }
+    .sentence-card .card-en:focus { border-color: var(--primary); }
+    .sentence-card .card-ko {
+      font-size: 0.85rem;
+      color: var(--muted);
+      margin-top: 4px;
+      outline: none;
+      word-break: break-word;
+      border-bottom: 1px solid transparent;
+      transition: border-color 0.15s;
+      padding-bottom: 2px;
+    }
+    .sentence-card .card-ko:focus { border-color: var(--primary); }
+    .sentence-card .card-cat {
+      font-size: 0.72rem;
+      color: var(--primary);
+      outline: none;
+      border-bottom: 1px solid transparent;
+      transition: border-color 0.15s;
+      padding-bottom: 2px;
+    }
+    .sentence-card .card-cat:empty::before {
+      content: '+ 카테고리';
+      color: var(--muted);
+    }
+    .sentence-card .card-cat:focus { border-color: var(--primary); }
+
+    .empty-state {
+      text-align: center;
+      color: var(--muted);
+      padding: 60px 20px;
+      font-size: 0.95rem;
+    }
+    .empty-state .empty-icon { font-size: 2.5rem; margin-bottom: 12px; }
+
+    /* ── Quiz ── */
+    .quiz-korean-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 24px 20px;
+      text-align: center;
+      margin-bottom: 20px;
+    }
+    .quiz-korean-card .label {
+      font-size: 0.75rem;
+      color: var(--muted);
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      margin-bottom: 10px;
+    }
+    .quiz-korean-card .korean-text {
+      font-size: 1.3rem;
+      font-weight: 700;
+      line-height: 1.4;
+      word-break: keep-all;
+    }
+
+    .quiz-result-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 20px;
+      margin-bottom: 20px;
+    }
+    .result-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 14px;
+    }
+    .result-verdict {
+      font-size: 1.4rem;
+      font-weight: 700;
+    }
+    .result-verdict.correct { color: var(--success); }
+    .result-verdict.wrong   { color: var(--error); }
+    .score-badge {
+      font-size: 0.85rem;
+      font-weight: 700;
+      padding: 4px 12px;
+      border-radius: 20px;
+    }
+    .score-badge.high { background: rgba(34,197,94,0.15); color: var(--success); }
+    .score-badge.mid  { background: rgba(234,179,8,0.15);  color: #eab308; }
+    .score-badge.low  { background: rgba(239,68,68,0.15);  color: var(--error); }
+
+    .result-row {
+      margin-top: 10px;
+      font-size: 0.875rem;
+    }
+    .result-row .result-label {
+      color: var(--muted);
+      font-size: 0.75rem;
+      margin-bottom: 2px;
+    }
+    .result-row .result-value {
+      color: var(--text);
+      line-height: 1.5;
+    }
+
+    .quiz-record-section {
+      text-align: center;
+      margin-bottom: 20px;
+    }
+
+    /* ── Toast ── */
+    #toast {
+      position: fixed;
+      bottom: calc(var(--tab-h) + 16px);
+      left: 50%;
+      transform: translateX(-50%) translateY(20px);
+      background: #1e293b;
+      border: 1px solid var(--border);
+      color: var(--text);
+      padding: 10px 20px;
+      border-radius: 8px;
+      font-size: 0.875rem;
+      z-index: 200;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.2s, transform 0.2s;
+      white-space: nowrap;
+      max-width: calc(100vw - 32px);
+      text-align: center;
+    }
+    #toast.show {
+      opacity: 1;
+      transform: translateX(-50%) translateY(0);
+    }
+    #toast.error { border-color: var(--error); color: var(--error); }
+
+    /* ── Spinner ── */
+    .spinner {
+      display: inline-block;
+      width: 18px; height: 18px;
+      border: 2px solid rgba(255,255,255,0.3);
+      border-top-color: #fff;
+      border-radius: 50%;
+      animation: spin 0.7s linear infinite;
+      vertical-align: middle;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    /* ── Divider ── */
+    .divider { border: none; border-top: 1px solid var(--border); margin: 16px 0; }
+
+    /* ── Group Header ── */
+    .group-header {
+      font-size: 0.75rem;
+      font-weight: 700;
+      color: var(--primary);
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      margin: 16px 0 8px;
+      padding-left: 4px;
+    }
+
+    /* ── Hidden ── */
+    .hidden { display: none !important; }
+
+    /* ── History ── */
+    .history-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 14px 16px;
+      margin-bottom: 12px;
+    }
+    .history-wrong-count { font-size: 0.75rem; font-weight: 700; color: var(--error); }
+    .history-attempt {
+      font-size: 0.8rem; color: var(--muted); margin-top: 6px;
+      padding-left: 8px; border-left: 2px solid var(--border);
+    }
+
+    /* ── Calendar ── */
+    .cal-day-label { font-size: 0.7rem; color: var(--muted); text-align: center; padding: 4px 0; }
+    .cal-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; }
+    .cal-day {
+      aspect-ratio: 1; display: flex; align-items: center; justify-content: center;
+      border-radius: 50%; font-size: 0.85rem;
+    }
+    .cal-day.active { background: var(--primary); color: #fff; cursor: pointer; }
+    .cal-day.today { outline: 2px solid var(--primary); outline-offset: 1px; }
+    .cal-detail {
+      background: var(--surface); border: 1px solid var(--border);
+      border-radius: var(--radius); padding: 14px 16px; margin-top: 12px;
+    }
+
+    /* ── 5-tab bar ── */
+    .tab-btn { font-size: 0.6rem; }
+    .tab-btn .tab-icon { font-size: 1.15rem; }
+  </style>
+</head>
+<body>
+<div id="app">
+  <header class="page-header">
+    <h1>영어 암기 앱</h1>
+    <p>문장을 듣고 말하며 외우세요</p>
+  </header>
+
+  <!-- ═══════════ REGISTER TAB ═══════════ -->
+  <section id="tab-register" class="tab-content">
+    <!-- Category Section (필수, 마지막 입력값 유지) -->
+    <div class="section">
+      <div class="section-label">카테고리</div>
+      <div class="record-row">
+        <button class="btn btn-record" id="reg-cat-btn" onclick="handleRegRecord('cat')">
+          🎙️ 녹음
+        </button>
+        <span id="reg-cat-status" style="font-size:0.8rem;color:var(--muted)"></span>
+      </div>
+      <div
+        id="reg-cat-text"
+        class="editable-area"
+        contenteditable="true"
+        data-placeholder="예: ask, tell, make (영어 동사)"
+        style="min-height:48px"
+        oninput="checkRegSaveReady()"
+      ></div>
+    </div>
+
+    <!-- Korean Section -->
+    <div class="section">
+      <div class="section-label">한국어</div>
+      <div class="record-row">
+        <button class="btn btn-record" id="reg-ko-btn" onclick="handleRegRecord('ko')">
+          🎙️ 녹음
+        </button>
+        <span id="reg-ko-status" style="font-size:0.8rem;color:var(--muted)"></span>
+      </div>
+      <div
+        id="reg-ko-text"
+        class="editable-area"
+        contenteditable="true"
+        data-placeholder="한국어 문장"
+        style="min-height:48px"
+        oninput="checkRegSaveReady()"
+      ></div>
+    </div>
+
+    <!-- English Section -->
+    <div class="section">
+      <div class="section-label">영어</div>
+      <div class="record-row">
+        <button class="btn btn-record" id="reg-en-btn" onclick="handleRegRecord('en')">
+          🎙️ 녹음
+        </button>
+        <span id="reg-en-status" style="font-size:0.8rem;color:var(--muted)"></span>
+      </div>
+      <div
+        id="reg-en-text"
+        class="editable-area"
+        contenteditable="true"
+        data-placeholder="English sentence"
+        style="min-height:48px"
+        oninput="checkRegSaveReady()"
+      ></div>
+    </div>
+
+    <!-- Save button -->
+    <div class="save-bar">
+      <button class="btn btn-primary btn-full btn-lg" id="reg-save-btn" disabled onclick="saveRegister()">
+        💾 저장
+      </button>
+    </div>
+  </section>
+
+  <!-- ═══════════ LIST TAB ═══════════ -->
+  <section id="tab-list" class="tab-content hidden">
+    <div id="list-container">
+      <div class="empty-state">
+        <div class="empty-icon">📖</div>
+        <div>아직 저장된 문장이 없습니다</div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ═══════════ QUIZ TAB ═══════════ -->
+  <section id="tab-quiz" class="tab-content hidden">
+    <!-- Next button always shown -->
+    <button class="btn btn-primary btn-full btn-lg" id="quiz-next-btn" onclick="loadNextQuiz()">
+      다음 문제
+    </button>
+
+    <!-- Korean prompt (hidden until question loaded) -->
+    <div id="quiz-question" class="hidden" style="margin-top:20px">
+      <div class="quiz-korean-card">
+        <div class="label">한국어 번역을 보고 영어로 말해보세요</div>
+        <div style="display:flex;align-items:center;justify-content:center;gap:10px">
+          <div class="korean-text" id="quiz-korean-text"></div>
+          <button class="btn" style="background:none;font-size:1.4rem;padding:4px;min-height:auto" onclick="speak(document.getElementById('quiz-korean-text').textContent,'ko-KR')" title="한국어 읽기">🔊</button>
+        </div>
+      </div>
+
+      <!-- Record button -->
+      <div class="quiz-record-section">
+        <button class="btn btn-record btn-lg" id="quiz-rec-btn" onclick="handleQuizRecord()">
+          🎙️ 영어로 말하기
+        </button>
+      </div>
+    </div>
+
+    <!-- Result card (hidden until answered) -->
+    <div id="quiz-result" class="hidden">
+      <div class="quiz-result-card">
+        <div class="result-header">
+          <div class="result-verdict" id="quiz-verdict"></div>
+          <div class="score-badge" id="quiz-score-badge"></div>
+        </div>
+        <div class="result-row">
+          <div class="result-label">정답</div>
+          <div style="display:flex;align-items:flex-start;gap:8px">
+            <div class="result-value" id="quiz-answer" style="flex:1"></div>
+            <button class="btn" style="background:none;font-size:1.2rem;padding:2px;min-height:auto;flex-shrink:0" onclick="speak(document.getElementById('quiz-answer').textContent,'en-US')" title="영어 읽기">🔊</button>
+          </div>
+        </div>
+        <div class="result-row" style="margin-top:10px">
+          <div class="result-label">내 답변</div>
+          <div class="result-value" id="quiz-user-text"></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ═══════════ HISTORY TAB ═══════════ -->
+  <section id="tab-history" class="tab-content hidden">
+    <div id="history-container">
+      <div class="empty-state">
+        <div class="empty-icon">📊</div>
+        <div>아직 퀴즈 기록이 없습니다</div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ═══════════ CALENDAR TAB ═══════════ -->
+  <section id="tab-calendar" class="tab-content hidden">
+    <div class="section">
+      <div id="cal-header" style="text-align:center;font-weight:700;margin-bottom:12px"></div>
+      <div style="display:grid;grid-template-columns:repeat(7,1fr);gap:4px;margin-bottom:4px">
+        <div class="cal-day-label">일</div><div class="cal-day-label">월</div>
+        <div class="cal-day-label">화</div><div class="cal-day-label">수</div>
+        <div class="cal-day-label">목</div><div class="cal-day-label">금</div>
+        <div class="cal-day-label">토</div>
+      </div>
+      <div class="cal-grid" id="cal-grid"></div>
+    </div>
+    <div id="cal-detail" class="hidden"></div>
+  </section>
+
+  <!-- ═══════════ TAB BAR ═══════════ -->
+  <nav class="tab-bar">
+    <button class="tab-btn active" id="tabbar-register" onclick="switchTab('register')">
+      <span class="tab-icon">📝</span>
+      <span>등록</span>
+    </button>
+    <button class="tab-btn" id="tabbar-list" onclick="switchTab('list')">
+      <span class="tab-icon">📋</span>
+      <span>목록</span>
+    </button>
+    <button class="tab-btn" id="tabbar-quiz" onclick="switchTab('quiz')">
+      <span class="tab-icon">🧠</span>
+      <span>퀴즈</span>
+    </button>
+    <button class="tab-btn" id="tabbar-history" onclick="switchTab('history')">
+      <span class="tab-icon">📊</span>
+      <span>히스토리</span>
+    </button>
+    <button class="tab-btn" id="tabbar-calendar" onclick="switchTab('calendar')">
+      <span class="tab-icon">📅</span>
+      <span>캘린더</span>
+    </button>
+  </nav>
+</div>
+
+<!-- Toast -->
+<div id="toast"></div>
+
+<script>
+  'use strict';
+
+  /* ═══════════════════════════════════════════
+     CONFIG
+  ═══════════════════════════════════════════ */
+  const API = window.location.origin;
+
+  /* ═══════════════════════════════════════════
+     TOAST
+  ═══════════════════════════════════════════ */
+  let toastTimer = null;
+  function showToast(msg, isError = false) {
+    const el = document.getElementById('toast');
+    el.textContent = msg;
+    el.className = 'show' + (isError ? ' error' : '');
+    if (toastTimer) clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => { el.className = ''; }, 3000);
+  }
+
+  function speak(text, lang) {
+    if (!window.speechSynthesis) return;
+    window.speechSynthesis.cancel();
+    const u = new SpeechSynthesisUtterance(text);
+    u.lang = lang;
+    u.rate = 0.9;
+    window.speechSynthesis.speak(u);
+  }
+
+  function wordDiff(userText, answerText) {
+    const norm = t => t.toLowerCase().replace(/[^\w\s]/g, '').trim();
+    const userWords     = norm(userText).split(/\s+/);
+    const ansWords      = norm(answerText).split(/\s+/);
+    const origAnsWords  = answerText.trim().split(/\s+/);
+    const origUserWords = userText.trim().split(/\s+/);
+
+    // Build LCS table
+    const m = userWords.length, n = ansWords.length;
+    const dp = Array.from({length: m+1}, () => new Array(n+1).fill(0));
+    for (let i = 1; i <= m; i++)
+      for (let j = 1; j <= n; j++)
+        dp[i][j] = userWords[i-1] === ansWords[j-1]
+          ? dp[i-1][j-1] + 1
+          : Math.max(dp[i-1][j], dp[i][j-1]);
+
+    // Backtrack: collect matched indices for both answer and user
+    const matchedAns = new Set(), matchedUser = new Set();
+    let i = m, j = n;
+    while (i > 0 && j > 0) {
+      if (userWords[i-1] === ansWords[j-1]) {
+        matchedAns.add(j-1); matchedUser.add(i-1); i--; j--;
+      } else if (dp[i-1][j] >= dp[i][j-1]) i--;
+      else j--;
+    }
+
+    const red = w => `<span style="color:var(--error);font-weight:700;text-decoration:underline">${w}</span>`;
+    const answerHtml = origAnsWords.map((w, idx) => matchedAns.has(idx)  ? w : red(w)).join(' ');
+    const userHtml   = origUserWords.map((w, idx) => matchedUser.has(idx) ? w : red(w)).join(' ');
+    return { answerHtml, userHtml };
+  }
+
+  /* ═══════════════════════════════════════════
+     API HELPERS
+  ═══════════════════════════════════════════ */
+  async function apiFetch(path, opts = {}) {
+    const res = await fetch(API + path, opts);
+    if (!res.ok) {
+      const body = await res.json().catch(() => ({}));
+      throw new Error(body.detail || `HTTP ${res.status}`);
+    }
+    if (res.status === 204) return null;
+    return res.json();
+  }
+
+  /* ═══════════════════════════════════════════
+     TAB SWITCHING
+  ═══════════════════════════════════════════ */
+  let currentTab = 'register';
+
+  function switchTab(name) {
+    if (currentTab === name) return;
+    document.getElementById('tab-' + currentTab).classList.add('hidden');
+    document.getElementById('tabbar-' + currentTab).classList.remove('active');
+    document.getElementById('tab-' + name).classList.remove('hidden');
+    document.getElementById('tabbar-' + name).classList.add('active');
+    currentTab = name;
+    if (name === 'list')     loadList();
+    if (name === 'history')  loadHistory();
+    if (name === 'calendar') loadCalendar();
+  }
+
+  /* ═══════════════════════════════════════════
+     RECORDER FACTORY
+     Returns an object with start() / stop()
+  ═══════════════════════════════════════════ */
+  function createRecorder(onResult) {
+    let mediaRecorder = null;
+    let chunks = [];
+    let mimeType = '';
+
+    async function start() {
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+
+      // Prefer webm/opus; Safari falls back to mp4
+      const types = [
+        'audio/webm;codecs=opus',
+        'audio/webm',
+        'audio/mp4',
+        'audio/ogg;codecs=opus',
+      ];
+      mimeType = types.find(t => MediaRecorder.isTypeSupported(t)) || '';
+      mediaRecorder = new MediaRecorder(stream, mimeType ? { mimeType } : {});
+      chunks = [];
+
+      mediaRecorder.ondataavailable = e => {
+        if (e.data && e.data.size > 0) chunks.push(e.data);
+      };
+
+      mediaRecorder.onstop = () => {
+        stream.getTracks().forEach(t => t.stop());
+        const blob = new Blob(chunks, { type: mimeType || 'audio/webm' });
+        onResult(blob, mimeType || 'audio/webm');
+      };
+
+      mediaRecorder.start(200); // collect every 200ms
+    }
+
+    function stop() {
+      if (mediaRecorder && mediaRecorder.state !== 'inactive') {
+        mediaRecorder.stop();
+      }
+    }
+
+    return { start, stop };
+  }
+
+  /* ═══════════════════════════════════════════
+     TRANSCRIBE HELPER
+  ═══════════════════════════════════════════ */
+  async function transcribeBlob(blob, mimeType, language) {
+    const fd = new FormData();
+    const ext = mimeType.includes('mp4') ? 'audio.mp4' : 'audio.webm';
+    fd.append('audio', blob, ext);
+    if (language) fd.append('language', language);
+    const data = await apiFetch('/transcribe', { method: 'POST', body: fd });
+    return data.text;
+  }
+
+  /* ═══════════════════════════════════════════
+     REGISTER TAB
+  ═══════════════════════════════════════════ */
+  let regRecorders = { cat: null, ko: null, en: null };
+  let regRecording = { cat: false, ko: false, en: false };
+
+  async function handleRegRecord(lang) {
+    const btn    = document.getElementById('reg-' + lang + '-btn');
+    const status = document.getElementById('reg-' + lang + '-status');
+    const langCode = lang === 'en' ? 'en' : 'ko';
+
+    if (!regRecording[lang]) {
+      try {
+        const recorder = createRecorder(async (blob, mimeType) => {
+          btn.disabled = true;
+          btn.textContent = '⏳ 처리 중...';
+          status.textContent = '';
+          try {
+            const text = await transcribeBlob(blob, mimeType, langCode);
+            document.getElementById('reg-' + lang + '-text').textContent = text;
+            checkRegSaveReady();
+          } catch (err) {
+            showToast('음성 인식 실패: ' + err.message, true);
+          } finally {
+            btn.disabled = false;
+            btn.textContent = '🎙️ 녹음';
+            btn.classList.remove('recording');
+          }
+        });
+        regRecorders[lang] = recorder;
+        await recorder.start();
+        regRecording[lang] = true;
+        btn.textContent = '⏹ 녹음 중지';
+        btn.classList.add('recording');
+        status.textContent = '● 녹음 중';
+      } catch (err) {
+        showToast('마이크 접근 실패: ' + err.message, true);
+      }
+    } else {
+      regRecorders[lang].stop();
+      regRecording[lang] = false;
+      status.textContent = '';
+    }
+  }
+
+  function checkRegSaveReady() {
+    const cat = document.getElementById('reg-cat-text').textContent.trim();
+    const ko  = document.getElementById('reg-ko-text').textContent.trim();
+    const en  = document.getElementById('reg-en-text').textContent.trim();
+    document.getElementById('reg-save-btn').disabled = !(cat && ko && en);
+  }
+
+  async function saveRegister() {
+    const category = document.getElementById('reg-cat-text').textContent.trim();
+    const korean   = document.getElementById('reg-ko-text').textContent.trim();
+    const english  = document.getElementById('reg-en-text').textContent.trim();
+    if (!category || !korean || !english) return;
+
+    const btn = document.getElementById('reg-save-btn');
+    btn.disabled = true;
+    btn.innerHTML = '<span class="spinner"></span> 저장 중...';
+
+    try {
+      await apiFetch('/sentences', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ english, korean, category }),
+      });
+      localStorage.setItem('lastCategory', category);
+      document.getElementById('reg-ko-text').textContent = '';
+      document.getElementById('reg-en-text').textContent = '';
+      checkRegSaveReady();
+      showToast('✅ 저장되었습니다');
+      switchTab('list');
+    } catch (err) {
+      showToast('저장 실패: ' + err.message, true);
+      btn.disabled = false;
+    } finally {
+      btn.innerHTML = `💾 저장`;
+    }
+  }
+
+  /* ═══════════════════════════════════════════
+     LIST TAB
+  ═══════════════════════════════════════════ */
+  async function loadList() {
+    const container = document.getElementById('list-container');
+    container.innerHTML = '<div class="empty-state"><div class="spinner"></div></div>';
+    try {
+      const sentences = await apiFetch('/sentences');
+      renderList(sentences);
+    } catch (err) {
+      container.innerHTML = `<div class="empty-state" style="color:var(--error)">불러오기 실패: ${err.message}</div>`;
+    }
+  }
+
+  function renderList(sentences) {
+    const container = document.getElementById('list-container');
+    if (!sentences || sentences.length === 0) {
+      container.innerHTML = `
+        <div class="empty-state">
+          <div class="empty-icon">📖</div>
+          <div>아직 저장된 문장이 없습니다</div>
+        </div>`;
+      return;
+    }
+
+    container.innerHTML = '';
+
+    // Group by category
+    const groups = {};
+    sentences.forEach(s => {
+      const key = s.category || '미분류';
+      if (!groups[key]) groups[key] = [];
+      groups[key].push(s);
+    });
+
+    // Sort: named categories first (alphabetical), then 미분류
+    const keys = Object.keys(groups).sort((a, b) => {
+      if (a === '미분류') return 1;
+      if (b === '미분류') return -1;
+      return a.localeCompare(b, 'ko');
+    });
+
+    keys.forEach(key => {
+      // Group header
+      const header = document.createElement('div');
+      header.className = 'group-header';
+      header.textContent = `${key}  (${groups[key].length})`;
+      container.appendChild(header);
+
+      groups[key].forEach(s => {
+        const card = document.createElement('div');
+        card.className = 'sentence-card';
+        card.dataset.id = s.id;
+
+        const body = document.createElement('div');
+        body.className = 'card-body';
+
+        const enEl = document.createElement('div');
+        enEl.className = 'card-en';
+        enEl.contentEditable = 'true';
+        enEl.textContent = s.english;
+        enEl.addEventListener('blur', () => saveCardEdit(s.id, enEl, null, null));
+        enEl.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); enEl.blur(); } });
+
+        const koEl = document.createElement('div');
+        koEl.className = 'card-ko';
+        koEl.contentEditable = 'true';
+        koEl.textContent = s.korean;
+        koEl.addEventListener('blur', () => saveCardEdit(s.id, null, koEl, null));
+        koEl.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); koEl.blur(); } });
+
+        const catEl = document.createElement('div');
+        catEl.className = 'card-cat';
+        catEl.contentEditable = 'true';
+        catEl.textContent = s.category;
+        catEl.addEventListener('blur', () => saveCardEdit(s.id, null, null, catEl));
+        catEl.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); catEl.blur(); } });
+
+        body.appendChild(catEl);
+        body.appendChild(koEl);
+        body.appendChild(enEl);
+
+        const delBtn = document.createElement('button');
+        delBtn.className = 'btn btn-danger';
+        delBtn.textContent = '🗑️';
+        delBtn.title = '삭제';
+        delBtn.onclick = () => deleteSentence(s.id, card);
+
+        card.appendChild(body);
+        card.appendChild(delBtn);
+        container.appendChild(card);
+      });
+    });
+  }
+
+  async function saveCardEdit(id, enEl, koEl, catEl) {
+    const update = {};
+    if (enEl)  update.english  = enEl.textContent.trim();
+    if (koEl)  update.korean   = koEl.textContent.trim();
+    if (catEl) update.category = catEl.textContent.trim();
+    if (Object.keys(update).length === 0) return;
+    try {
+      await apiFetch(`/sentences/${id}`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(update),
+      });
+    } catch (err) {
+      showToast('저장 실패: ' + err.message, true);
+    }
+  }
+
+  async function deleteSentence(id, cardEl) {
+    if (!confirm('삭제하시겠습니까?')) return;
+    try {
+      await apiFetch(`/sentences/${id}`, { method: 'DELETE' });
+      cardEl.style.transition = 'opacity 0.2s, transform 0.2s';
+      cardEl.style.opacity = '0';
+      cardEl.style.transform = 'translateX(20px)';
+      setTimeout(() => cardEl.remove(), 200);
+    } catch (err) {
+      showToast('삭제 실패: ' + err.message, true);
+    }
+  }
+
+  /* ═══════════════════════════════════════════
+     QUIZ TAB
+  ═══════════════════════════════════════════ */
+  let quizCurrentId = null;
+  let quizRecorder = null;
+  let quizRecording = false;
+
+  async function loadNextQuiz() {
+    const btn = document.getElementById('quiz-next-btn');
+    btn.disabled = true;
+    btn.innerHTML = '<span class="spinner"></span> 불러오는 중...';
+
+    // Hide result, reset recorder button
+    document.getElementById('quiz-result').classList.add('hidden');
+    document.getElementById('quiz-question').classList.add('hidden');
+
+    const recBtn = document.getElementById('quiz-rec-btn');
+    recBtn.textContent = '🎙️ 영어로 말하기';
+    recBtn.classList.remove('recording');
+    recBtn.disabled = false;
+    quizRecording = false;
+    quizRecorder = null;
+
+    try {
+      const data = await apiFetch('/quiz/next');
+      quizCurrentId = data.id;
+      document.getElementById('quiz-korean-text').textContent = data.korean;
+      document.getElementById('quiz-question').classList.remove('hidden');
+    } catch (err) {
+      showToast('문제 불러오기 실패: ' + err.message, true);
+    } finally {
+      btn.disabled = false;
+      btn.innerHTML = '다음 문제';
+    }
+  }
+
+  async function handleQuizRecord() {
+    const recBtn = document.getElementById('quiz-rec-btn');
+
+    if (!quizCurrentId) {
+      showToast('먼저 문제를 불러오세요', true);
+      return;
+    }
+
+    if (!quizRecording) {
+      document.getElementById('quiz-result').classList.add('hidden');
+      try {
+        quizRecorder = createRecorder(async (blob, mimeType) => {
+          recBtn.disabled = true;
+          recBtn.textContent = '⏳ 채점 중...';
+          recBtn.classList.remove('recording');
+          quizRecording = false;
+          try {
+            const fd = new FormData();
+            const ext = mimeType.includes('mp4') ? 'audio.mp4' : 'audio.webm';
+            fd.append('audio', blob, ext);
+            fd.append('sentence_id', quizCurrentId);
+
+            const result = await apiFetch('/quiz/check', { method: 'POST', body: fd });
+            showQuizResult(result);
+          } catch (err) {
+            showToast('채점 실패: ' + err.message, true);
+          } finally {
+            recBtn.disabled = false;
+            recBtn.textContent = '🎙️ 다시 말하기';
+          }
+        });
+
+        await quizRecorder.start();
+        quizRecording = true;
+        recBtn.textContent = '⏹ 녹음 중지';
+        recBtn.classList.add('recording');
+      } catch (err) {
+        showToast('마이크 접근 실패: ' + err.message, true);
+      }
+    } else {
+      // Stop
+      quizRecorder.stop();
+      quizRecording = false;
+    }
+  }
+
+  function showQuizResult(result) {
+    const verdictEl  = document.getElementById('quiz-verdict');
+    const badgeEl    = document.getElementById('quiz-score-badge');
+    const answerEl   = document.getElementById('quiz-answer');
+    const userTextEl = document.getElementById('quiz-user-text');
+    const resultCard = document.getElementById('quiz-result');
+
+    const score = result.score;
+
+    verdictEl.textContent = result.correct ? '✅ 정답!' : '❌ 오답';
+    verdictEl.className   = 'result-verdict ' + (result.correct ? 'correct' : 'wrong');
+
+    badgeEl.textContent = score + '점';
+    badgeEl.className   = 'score-badge ' + (score >= 75 ? 'high' : score >= 50 ? 'mid' : 'low');
+
+    answerEl.textContent = result.answer;
+    const diff = wordDiff(result.user_text || '', result.answer);
+    userTextEl.innerHTML = result.user_text ? diff.userHtml : '(인식된 내용 없음)';
+
+    resultCard.classList.remove('hidden');
+  }
+
+  /* ═══════════════════════════════════════════
+     HISTORY TAB
+  ═══════════════════════════════════════════ */
+  async function loadHistory() {
+    const container = document.getElementById('history-container');
+    container.innerHTML = '<div class="empty-state"><div class="spinner"></div></div>';
+    try {
+      const items = await apiFetch('/quiz/history');
+      if (!items.length) {
+        container.innerHTML = `<div class="empty-state"><div class="empty-icon">📊</div><div>아직 오답 기록이 없습니다</div></div>`;
+        return;
+      }
+      container.innerHTML = items.map(item => `
+        <div class="history-card">
+          <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px">
+            <div style="font-size:0.78rem;color:var(--muted)">${item.korean}</div>
+            <span class="history-wrong-count" style="flex-shrink:0">❌ ${item.wrong_count}회</span>
+          </div>
+          <div style="font-weight:700;margin-top:4px">${item.english}</div>
+          ${item.wrong_attempts.map(a => `<div class="history-attempt">${a}</div>`).join('')}
+        </div>
+      `).join('');
+    } catch (err) {
+      container.innerHTML = `<div class="empty-state" style="color:var(--error)">불러오기 실패: ${err.message}</div>`;
+    }
+  }
+
+  /* ═══════════════════════════════════════════
+     CALENDAR TAB
+  ═══════════════════════════════════════════ */
+  let calStats = {};
+
+  async function loadCalendar() {
+    const now = new Date();
+    const year = now.getFullYear(), month = now.getMonth() + 1;
+    document.getElementById('cal-header').textContent = `${year}년 ${month}월`;
+    document.getElementById('cal-detail').classList.add('hidden');
+    try {
+      calStats = await apiFetch(`/calendar/stats?year=${year}&month=${month}`);
+      renderCalendar(year, month);
+    } catch (err) {
+      showToast('캘린더 불러오기 실패: ' + err.message, true);
+    }
+  }
+
+  function renderCalendar(year, month) {
+    const grid = document.getElementById('cal-grid');
+    const firstDay = new Date(year, month - 1, 1).getDay();
+    const daysInMonth = new Date(year, month, 0).getDate();
+    const now = new Date();
+    const todayStr = `${now.getFullYear()}-${String(now.getMonth()+1).padStart(2,'0')}-${String(now.getDate()).padStart(2,'0')}`;
+
+    let html = '<div></div>'.repeat(firstDay);
+    for (let d = 1; d <= daysInMonth; d++) {
+      const key = `${year}-${String(month).padStart(2,'0')}-${String(d).padStart(2,'0')}`;
+      const active = !!calStats[key];
+      const isToday = key === todayStr;
+      const cls = ['cal-day', active ? 'active' : '', isToday ? 'today' : ''].filter(Boolean).join(' ');
+      html += `<div class="${cls}" ${active ? `onclick="showCalDetail('${key}')"` : ''}>${d}</div>`;
+    }
+    grid.innerHTML = html;
+  }
+
+  function showCalDetail(key) {
+    const s = calStats[key];
+    const [, m, d] = key.split('-');
+    const el = document.getElementById('cal-detail');
+    el.innerHTML = `
+      <div class="cal-detail">
+        <div style="font-weight:700;margin-bottom:8px">${parseInt(m)}월 ${parseInt(d)}일</div>
+        ${s.sentences ? `<div style="font-size:0.875rem">📝 문장 입력 ${s.sentences}개</div>` : ''}
+        ${s.quizzes   ? `<div style="font-size:0.875rem;margin-top:4px">🎯 퀴즈 ${s.quizzes}회 · 평균 ${s.avg_score}점</div>` : ''}
+      </div>`;
+    el.classList.remove('hidden');
+  }
+
+  /* ═══════════════════════════════════════════
+     INIT
+  ═══════════════════════════════════════════ */
+  // Prevent accidental page zoom on double-tap
+  let lastTap = 0;
+  document.addEventListener('touchend', e => {
+    const now = Date.now();
+    if (now - lastTap < 300) e.preventDefault();
+    lastTap = now;
+  }, { passive: false });
+
+  // Restore last used category
+  const _lastCat = localStorage.getItem('lastCategory');
+  if (_lastCat) document.getElementById('reg-cat-text').textContent = _lastCat;
+
+  // Request mic permission once on load so Safari remembers it
+  if (navigator.mediaDevices && navigator.mediaDevices.getUserMedia) {
+    navigator.mediaDevices.getUserMedia({ audio: true })
+      .then(s => s.getTracks().forEach(t => t.stop()))
+      .catch(() => {}); // silent fail if denied
+  }
+</script>
+</body>
+</html>

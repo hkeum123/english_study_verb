@@ -1,0 +1,77 @@
+# CLAUDE.md
+
+This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
+
+## Running the Server
+
+```bash
+# First-time setup and start (creates venv, installs deps, generates mkcert cert, starts uvicorn)
+bash setup.sh
+
+# Manual start after setup
+cd backend
+source .venv/bin/activate
+uvicorn main:app --host 0.0.0.0 --port 8000 --ssl-keyfile cert.pem --ssl-certfile cert.pem
+```
+
+- Server runs at `https://localhost:8000` (Mac) and `https://<LAN-IP>:8000` (iPhone)
+- iPhone requires mkcert CA profile installed once — see `setup.sh` output for instructions
+- `setup.sh` must be re-run if the LAN IP changes (regenerates TLS cert)
+
+## Architecture
+
+Single-file backend + single-file frontend. No build step.
+
+```
+backend/
+  main.py          # FastAPI app — all API routes
+  static/index.html  # Entire PWA frontend (vanilla JS, ~1000 lines)
+  sentences.db     # SQLite (auto-created on first run)
+  requirements.txt
+setup.sh           # Full setup + server start script
+```
+
+### Backend (`main.py`)
+
+- **Startup**: `lifespan` context manager loads `WhisperModel("small", device="cpu", compute_type="int8")` once at boot — takes ~10s. All `/transcribe*` and `/quiz/check` routes return 503 until ready.
+- **Database**: `init_db()` runs on every startup. It creates tables if missing and runs additive column migrations (safe to re-run). All timestamps use `datetime('now')` (UTC).
+- **Two SQLite tables**:
+  - `sentences(id, english, korean, category, created_at)`
+  - `quiz_history(id, sentence_id, user_text, score, is_correct, created_at)`
+- **Scoring**: `score_similarity()` averages SequenceMatcher character ratio + word overlap ratio → 0–100. Threshold ≥75 = correct.
+- **Static files**: mounted last at `/` so API routes take priority.
+
+### Frontend (`static/index.html`)
+
+Single HTML file with inline CSS and JS. Five tabs: 등록, 목록, 퀴즈, 히스토리, 캘린더.
+
+Key JS patterns:
+- `apiFetch(path, opts)` — wraps `fetch`, throws on non-2xx, returns null for 204
+- `createRecorder(onResult)` — factory returning `{start(), stop()}`. Prefers `audio/webm;codecs=opus`; Safari falls back to `audio/mp4`. Calls `onResult(blob, mimeType)` on stop.
+- `transcribeBlob(blob, mimeType, langCode)` — POSTs to `/transcribe` with FormData
+- `wordDiff(userText, answerText)` — LCS-based diff returning HTML strings with wrong words underlined in red
+- `switchTab(name)` — shows/hides sections and triggers data loads (`loadList`, `loadHistory`, `loadCalendar`)
+- `calStats` — module-level object holding `{ "YYYY-MM-DD": {sentences, quizzes, avg_score} }` for the calendar
+
+### API Routes
+
+| Method | Path | Purpose |
+|---|---|---|
+| POST | `/transcribe` | STT for single language (form: `audio`, `language?`) |
+| POST | `/transcribe/multi` | STT for mixed KO/EN; returns `{pairs: [{korean, english}]}` |
+| GET | `/sentences` | List all sentences (newest first) |
+| POST | `/sentences` | Create sentence |
+| PUT | `/sentences/{id}` | Partial update |
+| DELETE | `/sentences/{id}` | Delete |
+| GET | `/categories` | Distinct non-empty categories |
+| GET | `/quiz/next` | Random sentence `{id, korean}` |
+| POST | `/quiz/check` | Grade answer (form: `sentence_id`, `audio`); saves to quiz_history |
+| GET | `/quiz/history` | Wrong attempts grouped by sentence, sorted by wrong_count DESC |
+| GET | `/calendar/stats` | `?year=&month=` → `{"YYYY-MM-DD": {sentences?, quizzes?, avg_score?}}` |
+
+## Key Constraints
+
+- **Fully offline** — no external API calls at runtime. Whisper model downloads from HuggingFace on first `WhisperModel()` call, then cached locally.
+- **HTTPS required** — iPhone Safari blocks `getUserMedia` over HTTP. The mkcert cert must cover the current LAN IP; if IP changes, re-run `setup.sh`.
+- **fastapi==0.95.2** — pinned because newer FastAPI versions require `email-validator` as a dependency which was undesirable. Do not upgrade without testing.
+- **`vad_filter=True`** on all `whisper_model.transcribe()` calls — prevents `RuntimeWarning: divide by zero` from silence in audio.
