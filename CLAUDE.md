@@ -21,6 +21,32 @@ bash deploy/run_server.sh
 - iPhone requires mkcert CA profile installed once — see `setup.sh` output for instructions
 - `setup.sh` must be re-run if the LAN IP changes (regenerates TLS cert)
 - Remote deploy mode keeps uvicorn on `http://127.0.0.1:8000` and expects Tailscale Serve to provide HTTPS externally
+- Remote deploy mode should use launchd (`com.irene.english-study`) rather than direct foreground `uvicorn` runs
+
+## /init (Current Ops Snapshot: 2026-04-03)
+
+Verified runtime/deploy configuration on this machine:
+
+- **App service (launchd)**: `com.irene.english-study`
+- **App working tree**: `/Users/irene/apps/english-study`
+- **Bare deploy repo**: `/Users/irene/deploy/english-study.git`
+- **Deploy command**: `git push macmini main`
+- **Uvicorn bind**: `127.0.0.1:8000` (HTTP only, local loopback)
+- **Health check**: `GET /healthz` at `http://127.0.0.1:8000/healthz`
+- **Primary runtime DB**: `/Users/irene/Library/Application Support/english-study/sentences.db`
+- **Fallback DB (dev/local only)**: `backend/sentences.db`
+- **Tailscale daemon (launchd)**: `com.irene.tailscaled-userspace`
+- **Tailscale socket**: `/tmp/tailscale-user/tailscaled.sock`
+- **Tailscale Serve**: `https://yujisuui-macmini.tail69f174.ts.net` -> `http://127.0.0.1:8000` (`tailnet only`)
+- **Current tailnet IPv4**: `100.103.9.34`
+
+Quick verification commands:
+
+```bash
+launchctl list | rg 'com.irene.english-study|com.irene.tailscaled-userspace'
+tailscale --socket=/tmp/tailscale-user/tailscaled.sock serve status
+curl -fsS http://127.0.0.1:8000/healthz
+```
 
 ## Architecture
 
