@@ -1,0 +1,43 @@
+#!/bin/bash
+
+set -euo pipefail
+
+APP_DIR="${HOME}/apps/english-study"
+BRANCH="main"
+PLIST_NAME="com.irene.english-study"
+HEALTHCHECK_URL="http://127.0.0.1:8000/healthz"
+
+mkdir -p "$(dirname "$APP_DIR")"
+
+while read -r _oldrev newrev refname; do
+  if [ "$refname" != "refs/heads/${BRANCH}" ]; then
+    echo "Skipping ${refname}; only ${BRANCH} deploys."
+    continue
+  fi
+
+  mkdir -p "$APP_DIR"
+  git --work-tree="$APP_DIR" --git-dir="$PWD" checkout -f "$BRANCH"
+  git --work-tree="$APP_DIR" --git-dir="$PWD" clean -fd -e backend/.venv/
+
+  cd "$APP_DIR/backend"
+  if [ ! -d ".venv" ]; then
+    python3 -m venv .venv
+  fi
+
+  source .venv/bin/activate
+  pip install -q --upgrade pip
+  pip install -q -r requirements.txt
+
+  launchctl kickstart -k "gui/$(id -u)/${PLIST_NAME}"
+
+  for _ in $(seq 1 30); do
+    if curl -fsS "$HEALTHCHECK_URL" >/dev/null; then
+      echo "Deploy succeeded."
+      exit 0
+    fi
+    sleep 2
+  done
+
+  echo "Deploy failed: health check did not pass." >&2
+  exit 1
+done

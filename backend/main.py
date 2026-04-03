@@ -16,7 +16,14 @@ from pydantic import BaseModel
 # Database helpers
 # ---------------------------------------------------------------------------
 
-DB_PATH = os.path.join(os.path.dirname(__file__), "sentences.db")
+DEFAULT_DB_PATH = os.path.join(os.path.dirname(__file__), "sentences.db")
+DB_PATH = os.environ.get("DB_PATH", DEFAULT_DB_PATH)
+
+
+def ensure_db_dir():
+    db_dir = os.path.dirname(DB_PATH)
+    if db_dir:
+        os.makedirs(db_dir, exist_ok=True)
 
 
 def get_db():
@@ -26,6 +33,7 @@ def get_db():
 
 
 def init_db():
+    ensure_db_dir()
     conn = get_db()
     conn.execute(
         """
@@ -186,6 +194,11 @@ async def transcribe(
         os.unlink(path)
 
     return {"text": text}
+
+
+@app.get("/healthz")
+def healthz():
+    return {"ok": True, "whisper_ready": whisper_model is not None}
 
 
 @app.get("/sentences")

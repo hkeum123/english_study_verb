@@ -1,7 +1,10 @@
 # Getting Started — 영어 암기 앱
 
-Mac Mini에서 서버를 실행하고 iPhone에서 접속하는 완전 로컬 영어 학습 앱입니다.
-인터넷 없이 같은 Wi-Fi 공유기에 연결된 기기끼리만 동작합니다.
+영어 문장을 등록하고 퀴즈를 푸는 Mac Mini 기반 학습 앱입니다.
+
+지원하는 실행 모드:
+- `LAN 모드` — 같은 Wi-Fi 안에서 `setup.sh` + `mkcert`로 접속
+- `원격 배포 모드` — Mac Mini에 `git push`로 배포하고 `Tailscale Serve`로 외부망에서 접속
 
 ---
 
@@ -12,8 +15,14 @@ Mac Mini에서 서버를 실행하고 iPhone에서 접속하는 완전 로컬 �
 | OS | macOS (Mac Mini 권장) |
 | Python | 3.9 이상 |
 | 저장공간 | 약 2GB (Whisper small 모델 포함) |
-| 네트워크 | Mac과 iPhone이 같은 Wi-Fi에 연결 |
+| 네트워크 | LAN 모드: 같은 Wi-Fi / 원격 배포 모드: Tailscale 연결 |
 | iPhone | iOS 14.3 이상, Safari 브라우저 |
+
+---
+
+## 1. LAN 모드
+
+같은 집/사무실 Wi-Fi에서 바로 쓰는 가장 간단한 방식입니다.
 
 ---
 
@@ -249,3 +258,104 @@ ls ~/.cache/huggingface/hub/
 # 재시작 (인증서가 이미 있으면 빠르게 시작)
 bash setup.sh
 ```
+
+---
+
+## 2. 원격 배포 모드
+
+외부 네트워크에서 내 iPhone만 안전하게 쓰려면 이 모드를 권장합니다.
+배포는 `git push`, 외부 HTTPS는 `Tailscale Serve`, 실행 관리는 `launchd`가 맡습니다.
+
+### 개념 요약
+
+- 개발용 작업 디렉터리와 운영용 작업 디렉터리를 분리합니다.
+- Mac Mini에서 bare repo가 `git push`를 받고 자동 배포합니다.
+- 운영 서버는 `127.0.0.1:8000` HTTP로만 열고, 외부 HTTPS는 Tailscale이 제공합니다.
+- 운영 DB는 repo 밖 `~/Library/Application Support/english-study/sentences.db`에 둡니다.
+
+### Mac Mini 1회 설정
+
+1. 저장소를 Mac Mini에 클론합니다.
+2. Tailscale을 설치하고 로그인합니다.
+3. 저장소 루트에서 bootstrap 스크립트를 실행합니다.
+
+```bash
+cd /path/to/english-study
+bash deploy/bootstrap_mac.sh
+```
+
+이 스크립트가 수행하는 작업:
+- `~/deploy/english-study.git` bare repo 생성
+- `~/apps/english-study` 운영 work tree 생성
+- `~/Library/LaunchAgents/com.irene.english-study.plist` 등록
+- `main` 브랜치 기준 첫 배포와 서버 시작
+
+### 개발 머신에서 remote 추가
+
+Mac Mini가 Tailscale SSH 또는 SSH로 접속 가능한 상태라면 새 remote를 추가합니다.
+
+```bash
+git remote add macmini ssh://<mac-mini-host>/Users/irene/deploy/english-study.git
+```
+
+예:
+```bash
+git remote add macmini ssh://macmini/Users/irene/deploy/english-study.git
+```
+
+### 배포 방법
+
+```bash
+git push macmini main
+```
+
+배포가 성공하면 bare repo의 `post-receive` hook이 자동으로:
+- `~/apps/english-study`에 최신 `main` 체크아웃
+- 기존 `backend/.venv` 보존 후 없을 때만 생성
+- `pip install -r backend/requirements.txt`
+- `launchd` 서비스 재시작
+- `http://127.0.0.1:8000/healthz` 확인
+
+### 서버 실행 구조
+
+- 실행 파일: `deploy/run_server.sh`
+- bind 주소: `127.0.0.1:8000`
+- 헬스체크: `GET /healthz`
+- 운영 DB 경로 기본값: `~/Library/Application Support/english-study/sentences.db`
+
+### Tailscale Serve 연결
+
+Mac Mini에서 한 번 설정합니다.
+
+```bash
+tailscale serve --bg 8000
+```
+
+처음 실행할 때는 Tailscale이 HTTPS 사용 동의 페이지를 열 수 있습니다.
+
+상태 확인:
+```bash
+tailscale serve status
+curl http://127.0.0.1:8000/healthz
+```
+
+이후 iPhone에서 Tailscale이 제공하는 HTTPS 주소로 접속합니다.
+
+### 운영 중 자주 쓰는 명령
+
+```bash
+# launchd 재시작
+launchctl kickstart -k gui/$(id -u)/com.irene.english-study
+
+# 로컬 서버 상태 확인
+curl http://127.0.0.1:8000/healthz
+
+# 로그 확인
+tail -f ~/Library/Logs/english-study.log
+```
+
+### 원격 배포 모드 주의사항
+
+- `setup.sh`는 LAN + mkcert 모드 전용입니다.
+- 운영 데이터는 `backend/sentences.db`가 아니라 `~/Library/Application Support/english-study/sentences.db`에 쌓입니다.
+- Tailscale Serve를 쓰는 동안에는 uvicorn을 직접 `0.0.0.0`에 열 필요가 없습니다.
